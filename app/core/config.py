@@ -34,6 +34,17 @@ class Config:
     OPENAI_API_MODEL_STANDARD = os.getenv("OPENAI_API_MODEL_STANDARD")
     OPENAI_API_MODEL_PREMIUM = os.getenv("OPENAI_API_MODEL_PREMIUM")
 
+    # Shared secret callers must send in the X-API-Key header. When unset, the
+    # check is off (a warning is logged at startup) so existing callers keep
+    # working until they are updated to send it.
+    API_ACCESS_KEY = os.getenv("API_ACCESS_KEY", "").strip()
+
+    # Chat ids allowed to use the /debug chat command (comma separated).
+    # Empty means nobody can use it.
+    DEBUG_CHAT_IDS = frozenset(
+        x.strip() for x in os.getenv("DEBUG_CHAT_IDS", "").split(",") if x.strip()
+    )
+
     # External API Configuration
     API_BASE_URL = "https://rtdhub.azurewebsites.net"
     # API_BASE_URL = "https://devrtdhub.azurewebsites.net"

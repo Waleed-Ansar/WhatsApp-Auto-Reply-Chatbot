@@ -11,7 +11,7 @@ def initialize_llm(is_premium: bool = False):
         return ChatOpenAI(
             model=config.OPENAI_API_MODEL_PREMIUM,
             api_key=config.OPENAI_API_KEY,
-            max_retries=10,
+            max_retries=2,
             timeout=60,
             request_timeout=60
         )
@@ -20,7 +20,7 @@ def initialize_llm(is_premium: bool = False):
         return ChatOpenAI(
             model=config.OPENAI_API_MODEL_STANDARD,
             api_key=config.OPENAI_API_KEY,
-            max_retries=10,
+            max_retries=2,
             timeout=60,
             request_timeout=60
         )

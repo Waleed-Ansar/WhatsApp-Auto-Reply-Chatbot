@@ -1,7 +1,10 @@
 import asyncio
+import logging
+import secrets
 import httpx
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, HTTPException
+from typing import Optional
+from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.responses import JSONResponse
 from datetime import datetime, timezone
 from app.schemas.models import AnswerResponse, AskRequest
@@ -9,6 +12,18 @@ from app.agent.agents import agent
 from app.agent.memory import memory_service
 from app.core.config import config
 from app.core.session import get_jwt_token
+from app.core.request_context import reset_current_contact_id, set_current_contact_id
+from app.core import debug_trace
+from app.services.database import warm_up
+
+
+logger = logging.getLogger(__name__)
+
+# Sent to the client instead of internal error text.
+FALLBACK_ANSWER = "Sorry, I couldn't get that done just now. Please send your message again in a moment."
+
+# LangChain's AgentExecutor returns this text when it runs out of steps.
+_AGENT_STOPPED_PREFIX = "Agent stopped due to"
 
 
 def extract_final_answer(response):
@@ -35,10 +50,34 @@ def extract_final_answer(response):
 
     return str(response) if response is not None else ""
 
+async def require_api_key(x_api_key: Optional[str] = Header(default=None)) -> None:
+    """Reject callers without the shared key. Off when API_ACCESS_KEY is not set."""
+    expected = config.API_ACCESS_KEY
+    if not expected:
+        return
+    if not x_api_key or not secrets.compare_digest(x_api_key.encode(), expected.encode()):
+        raise HTTPException(status_code=401, detail="Invalid or missing API key.")
+
+
+async def _warm_project_catalog():
+    """Load the project catalogue at startup so the first client question does not time out."""
+    try:
+        count = await warm_up()
+        logger.info("Project catalogue warmed up: %d projects", count)
+    except Exception:
+        logger.exception("Project catalogue warm-up failed; it will load on first use")
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    if not config.API_ACCESS_KEY:
+        logger.warning(
+            "API_ACCESS_KEY is not set: /ask and the memory endpoints accept unauthenticated calls."
+        )
     prune_task = asyncio.create_task(memory_service.run_periodic_prune())
+    warm_task = asyncio.create_task(_warm_project_catalog())
     yield
+    warm_task.cancel()
     prune_task.cancel()
     try:
         await prune_task
@@ -56,35 +95,77 @@ async def from_root():
 async def from_chat():
     return {"message": " Memory working and Adding Cancel appointment"}
 
-@app.get('/get-auth-token')
-async def get_auth_token():
-    expiry, token = await get_jwt_token()
-    
-    return {
-        "expire time": expiry,
-        "token": token
-    }
-
-@app.post("/ask", response_model=AnswerResponse)
+@app.post("/ask", response_model=AnswerResponse, dependencies=[Depends(require_api_key)])
 async def ask_question(request: AskRequest):
-    if not request.chat_id:
+    if not request.chat_id or not request.chat_id.strip():
         return AnswerResponse(status=False, query=request.query, answer="User ID must not be empty.")
 
-    contact_id = request.chat_id
+    contact_id = request.chat_id.strip()
     query = request.query
     is_premium = request.is_premium
 
-    llm_input = f"{query}. Chat ID: {contact_id}"
+    # Admin-only debug command. For anyone else "/debug" is an ordinary
+    # message, so clients cannot tell the command exists.
+    if _is_debug_command(query) and contact_id in config.DEBUG_CHAT_IDS:
+        return AnswerResponse(status=True, query=query, answer=_debug_report(contact_id, query))
+
+    # The client is bound here, outside the model's reach. Tools read it from
+    # the request context, so the model never sees or chooses the contact id.
+    context_token = set_current_contact_id(contact_id)
+    trace, trace_token = debug_trace.start_trace(contact_id, query)
+    try:
+        return await _answer(contact_id, query, is_premium, trace)
+    finally:
+        debug_trace.finish_trace(trace, trace_token)
+        reset_current_contact_id(context_token)
+
+
+def _is_debug_command(query: str) -> bool:
+    text = (query or "").strip().lower()
+    return text == "/debug" or text.startswith("/debug ")
+
+
+def _debug_report(admin_chat_id: str, query: str) -> str:
+    arg = query.strip()[len("/debug"):].strip()
+    logger.info("Debug report requested by %s: %r", admin_chat_id, arg)
+    if arg.lower() in ("help", "?"):
+        return debug_trace.DEBUG_HELP
+    if arg.lower() in ("errors", "error", "failures"):
+        return debug_trace.format_failures(debug_trace.recent_failures())
+    target = arg or admin_chat_id
+    trace = debug_trace.last_trace(target)
+    if trace is None:
+        return (
+            f"DEBUG: no messages recorded for {target} since the last restart.\n\n"
+            + debug_trace.DEBUG_HELP
+        )
+    return debug_trace.format_trace(trace)
+
+
+async def _answer(contact_id: str, query: str, is_premium: bool, trace) -> AnswerResponse:
+    llm_input = query
 
     try:
         agent_executor = await agent.get_agent_executor(contact_id, is_premium, query=query)
 
-        result = await agent_executor.ainvoke({"input": llm_input})
+        result = await agent_executor.ainvoke(
+            {"input": llm_input},
+            config={"callbacks": [debug_trace.TraceCallbackHandler()]},
+        )
 
         if result is not None:
-            answer = extract_final_answer(result.get("output"))
-            # Persist the client's actual message and the final reply (not the
-            # Chat ID-augmented ``llm_input``) so reseeded history stays clean.
+            answer = extract_final_answer(result.get("output")).strip()
+            if not answer or answer.startswith(_AGENT_STOPPED_PREFIX):
+                logger.warning("Agent gave no usable answer for %s: %r", contact_id, answer)
+                trace.outcome = "fallback"
+                trace.error = (
+                    f"Agent hit its step limit: {answer!r}" if answer else "Agent returned an empty reply"
+                )
+                trace.answer = FALLBACK_ANSWER
+                await memory_service.record_exchange(contact_id, query, "")
+                return AnswerResponse(status=False, query=query, answer=FALLBACK_ANSWER)
+            # Persist the client's actual message and the final reply.
+            trace.answer = answer
             await memory_service.record_exchange(contact_id, query, answer)
             return AnswerResponse(
                 status=True,
@@ -92,17 +173,25 @@ async def ask_question(request: AskRequest):
                 answer=answer
             )
 
+        trace.outcome = "fallback"
+        trace.error = "Agent returned no result"
+        trace.answer = FALLBACK_ANSWER
         await memory_service.record_exchange(contact_id, query, "")
         return AnswerResponse(
             status=False,
-            query=request.query,
-            answer="An error has occurred."
+            query=query,
+            answer=FALLBACK_ANSWER
         )
-    except Exception as e:
+    except Exception as exc:
+        logger.exception("ask failed for %s", contact_id)
+        trace.outcome = "error"
+        trace.error = f"{type(exc).__name__}: {exc}"
+        debug_trace.record_exception("request failed", exc)
+        trace.answer = FALLBACK_ANSWER
         await memory_service.record_exchange(contact_id, query, "")
-        return AnswerResponse(status=False, query=request.query, answer=str(e))
+        return AnswerResponse(status=False, query=query, answer=FALLBACK_ANSWER)
 
-@app.get("/check-slot/{chat_id}")
+@app.get("/check-slot/{chat_id}", dependencies=[Depends(require_api_key)])
 async def check_slot_availability(chat_id: str):
     token_expiry, token = await get_jwt_token()
     time_now = datetime.now(timezone.utc)
@@ -134,7 +223,7 @@ async def check_slot_availability(chat_id: str):
         
         return response_data
 
-@app.get("/memory/{chat_id}")
+@app.get("/memory/{chat_id}", dependencies=[Depends(require_api_key)])
 async def get_user_memory(chat_id: str):
     formatted_memory = memory_service.get_formatted_memory(chat_id)
     if not formatted_memory:
@@ -149,7 +238,7 @@ async def get_user_memory(chat_id: str):
         "chat_history": formatted_memory
     }
 
-@app.delete("/memory/{chat_id}")
+@app.delete("/memory/{chat_id}", dependencies=[Depends(require_api_key)])
 async def delete_user_memory(chat_id: str):
     if memory_service.delete_user_memory(chat_id):
         return JSONResponse(content={"status": "True", "message": f"Memory for chat_id '{chat_id}' deleted."})
@@ -159,7 +248,7 @@ async def delete_user_memory(chat_id: str):
             status_code=404
         )
 
-@app.get("/users")
+@app.get("/users", dependencies=[Depends(require_api_key)])
 def get_all_users():
     return {
         "status": "True",

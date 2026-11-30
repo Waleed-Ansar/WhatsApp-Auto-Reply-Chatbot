@@ -9,3 +9,12 @@ models/
 .vscode
 db_schema.txt
 deployment_commands.txt
+# Local runtime data: never bake developer chats or OTP records into the image.
+*.db
+*.db-wal
+*.db-shm
+.pytest_cache/
+.ch/
+.chignore
+.DS_Store
+test.py

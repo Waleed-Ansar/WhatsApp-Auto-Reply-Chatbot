@@ -1,0 +1,216 @@
+{
+  "formatVersion": 1,
+  "writtenAtUtcTicks": 639316361206219250,
+  "entries": [
+    {
+      "path": ".chignore",
+      "size": 77,
+      "modifiedUtcTicks": 639316278358595032,
+      "id": "78f58b578cae9270ce34a42113cdd6118130e935c8ae891e4bbb7b5e73385c7e"
+    },
+    {
+      "path": ".dockerignore",
+      "size": 271,
+      "modifiedUtcTicks": 639316313742199187,
+      "id": "e1f111f329a80c5b454911c5c7ebccdb98ba03909c2f591780664ce9f8197da5"
+    },
+    {
+      "path": ".env.example",
+      "size": 1568,
+      "modifiedUtcTicks": 639316350381766109,
+      "id": "a7f0cf4e9f505c7a46bbeceb782c4919a65099bc8341b28c04458364d7f01485"
+    },
+    {
+      "path": "Dockerfile",
+      "size": 1388,
+      "modifiedUtcTicks": 639269630405675306,
+      "id": "de4415f9d8dbcdd48dad60d57c1975e3dcdd7b31511dd67209bb26d1522913ab"
+    },
+    {
+      "path": "Makefile",
+      "size": 1788,
+      "modifiedUtcTicks": 639286773251883757,
+      "id": "54577f53b9734bdb23366c465e8e14bc593268f997a59cfe48b21d16134e27ec"
+    },
+    {
+      "path": "README.md",
+      "size": 8207,
+      "modifiedUtcTicks": 639286952096408545,
+      "id": "ecb7a12a98214599184f6f2f2c691dd50cb3cdc6ca755de6c1377b3e7dd4a0e7"
+    },
+    {
+      "path": "app/__init__.py",
+      "size": 0,
+      "modifiedUtcTicks": 639286177771960733,
+      "id": "f9b9047ea2c665c8cf04f433942d8ee701e74e03c25803f4951e8db2b1a9bdca"
+    },
+    {
+      "path": "app/agent/__init__.py",
+      "size": 0,
+      "modifiedUtcTicks": 639286993041122169,
+      "id": "f9b9047ea2c665c8cf04f433942d8ee701e74e03c25803f4951e8db2b1a9bdca"
+    },
+    {
+      "path": "app/agent/agents.py",
+      "size": 27603,
+      "modifiedUtcTicks": 639316314571255107,
+      "id": "c5b82eca93e8b4bf0ba436e65cdc235e19c726a27c42db296a70a0306262ba4c"
+    },
+    {
+      "path": "app/agent/llm_setup.py",
+      "size": 639,
+      "modifiedUtcTicks": 639316290157202930,
+      "id": "bf16a3b2e5ce5827f62f84de79021e89c21f54c3bc1bc3d8996a5c138acde524"
+    },
+    {
+      "path": "app/agent/long_term_memory.py",
+      "size": 14671,
+      "modifiedUtcTicks": 639286952613204354,
+      "id": "65ce398b50e62899f1dde08f906e06cb1edddfe748dff44e1655adce80077152"
+    },
+    {
+      "path": "app/agent/memory.py",
+      "size": 11561,
+      "modifiedUtcTicks": 639286951514909271,
+      "id": "84b13e6dfe6cfc73e03360f30dc8633cc78317e19fb961e8467c5e873977555b"
+    },
+    {
+      "path": "app/api/__init__.py",
+      "size": 0,
+      "modifiedUtcTicks": 639286161287904755,
+      "id": "f9b9047ea2c665c8cf04f433942d8ee701e74e03c25803f4951e8db2b1a9bdca"
+    },
+    {
+      "path": "app/api/routes.py",
+      "size": 9829,
+      "modifiedUtcTicks": 639316348851274716,
+      "id": "a9cbf66c9f0045daca487e4f38aa9e1ea139b695964ebeeac1cb5b33577f7b08"
+    },
+    {
+      "path": "app/core/__init__.py",
+      "size": 0,
+      "modifiedUtcTicks": 639286161368202320,
+      "id": "f9b9047ea2c665c8cf04f433942d8ee701e74e03c25803f4951e8db2b1a9bdca"
+    },
+    {
+      "path": "app/core/config.py",
+      "size": 4031,
+      "modifiedUtcTicks": 639316348643577879,
+      "id": "1c8a50344436b11e9dccb4c4160618490a336ff71a2a81ee4d8250ef17e3718c"
+    },
+    {
+      "path": "app/core/datetime_utils.py",
+      "size": 3211,
+      "modifiedUtcTicks": 639316289206633939,
+      "id": "453103327c042b834167daad96f4aa0552f946a9229f9ad375bb52cc20663546"
+    },
+    {
+      "path": "app/core/debug_trace.py",
+      "size": 8161,
+      "modifiedUtcTicks": 639316350203294645,
+      "id": "71c936acb4efed9be6eff70afb416c973b0d559c2fb56d1acf9c5472c96a5e7b"
+    },
+    {
+      "path": "app/core/request_context.py",
+      "size": 1016,
+      "modifiedUtcTicks": 639316313902372304,
+      "id": "f3a1b5f847ba01bc147d9ef9306a8f558df14d6edabd67a9e3c1c5ab7f86774d"
+    },
+    {
+      "path": "app/core/session.py",
+      "size": 641,
+      "modifiedUtcTicks": 639286773252087489,
+      "id": "2947e30ead5c11a915e6d8c10b1b909e5af7bd23d0aa81827afc9ad542131ad4"
+    },
+    {
+      "path": "app/schemas/__init__.py",
+      "size": 0,
+      "modifiedUtcTicks": 639286161468064724,
+      "id": "f9b9047ea2c665c8cf04f433942d8ee701e74e03c25803f4951e8db2b1a9bdca"
+    },
+    {
+      "path": "app/schemas/models.py",
+      "size": 327,
+      "modifiedUtcTicks": 639286891673513040,
+      "id": "5f502ad9cc6d28c74c631db11a5f3e92f4cb14a1b99d38ad92545c17e83b4710"
+    },
+    {
+      "path": "app/services/__init__.py",
+      "size": 0,
+      "modifiedUtcTicks": 639287014989852706,
+      "id": "f9b9047ea2c665c8cf04f433942d8ee701e74e03c25803f4951e8db2b1a9bdca"
+    },
+    {
+      "path": "app/services/appointment.py",
+      "size": 14689,
+      "modifiedUtcTicks": 639316350206729457,
+      "id": "88746807e6ffaa85a872921fa40d98ee2670ac34bedc51ef8529ce454623cb5e"
+    },
+    {
+      "path": "app/services/database.py",
+      "size": 91227,
+      "modifiedUtcTicks": 639316348583367942,
+      "id": "579c7bc5190a2d280cbf8f5a9704b111afc1ef8ae1f524e01bc32d1ab5d83810"
+    },
+    {
+      "path": "app/services/otp.py",
+      "size": 7165,
+      "modifiedUtcTicks": 639286773252126943,
+      "id": "2043350a3be82d2d5e0c00958e46549ed533f953af665a0863c2af3a93cae2d8"
+    },
+    {
+      "path": "app/tools/__init__.py",
+      "size": 0,
+      "modifiedUtcTicks": 639285928485004229,
+      "id": "f9b9047ea2c665c8cf04f433942d8ee701e74e03c25803f4951e8db2b1a9bdca"
+    },
+    {
+      "path": "app/tools/tools.py",
+      "size": 8143,
+      "modifiedUtcTicks": 639316348583367942,
+      "id": "2358eb0838bf75c3396e93123e248f4121f1dbfc97fec0deca7617802c52d3ed"
+    },
+    {
+      "path": "chat_memory.db",
+      "size": 802816,
+      "modifiedUtcTicks": 639316351651667117,
+      "id": "8cb5ddf3802a415af13659d8ad8ad754438ae0be2998dd513b04896956589350"
+    },
+    {
+      "path": "db_schema.txt",
+      "size": 3108,
+      "modifiedUtcTicks": 639286978609899867,
+      "id": "3945d9dfd29726eacab9f3abe5cf1884d4c1f3ebf2f6b12b2b46f79fc2e4d0f9"
+    },
+    {
+      "path": "deployment_commands.txt",
+      "size": 342,
+      "modifiedUtcTicks": 639286860615523233,
+      "id": "9fa523f090b616f8d3f336dccd2c091d7d101aff086029abcdb592c4ee594e15"
+    },
+    {
+      "path": "main.py",
+      "size": 444,
+      "modifiedUtcTicks": 639286853681910646,
+      "id": "19d12f1aca90879f2f88c6766ea05a7fd74738e7754b7d093ca9e9aeebe399a4"
+    },
+    {
+      "path": "otp_verification.db",
+      "size": 12288,
+      "modifiedUtcTicks": 639286189511945865,
+      "id": "253dc2c1f0c520ba5dec8fb74d5479b6b02b7914668077d66d31d76a552be5f2"
+    },
+    {
+      "path": "requirements.txt",
+      "size": 286,
+      "modifiedUtcTicks": 639286173533903358,
+      "id": "183af5a6b925ba2ed9f31f73ac9e241509014ed9aa2cd67334df0bacea7228de"
+    },
+    {
+      "path": "test.py",
+      "size": 379,
+      "modifiedUtcTicks": 639287033051703237,
+      "id": "1de5db89c098bf941d299e8ffe7a486b61d61acb08fdd3886de2d7848a0c90df"
+    }
+  ]
+}

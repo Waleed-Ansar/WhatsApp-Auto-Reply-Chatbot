@@ -1,0 +1,8 @@
+.venv
+.pytest_cache
+.git
+__pycache__
+.env
+.DS_Store
+.gitignore
+.vscode

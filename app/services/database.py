@@ -69,6 +69,7 @@ from tenacity import (
 
 from app.agent.llm_setup import initialize_llm
 from app.core.config import config
+from app.core import debug_trace
 
 logger = logging.getLogger(__name__)
 
@@ -1678,8 +1679,10 @@ class LLMHTMLParser(HTMLParser):
             return
         attrs_dict = dict(attrs)
         if tag == "img":
-            if attrs_dict.get("src"):
-                self.images.append(attrs_dict["src"])
+            src = (attrs_dict.get("src") or "").strip()
+            # Inline base64 images (data: URIs) can be hundreds of KB and say nothing to the model.
+            if src and not src.lower().startswith("data:"):
+                self.images.append(src)
         elif tag == "a":
             if attrs_dict.get("href"):
                 self.links.append(attrs_dict["href"])
@@ -1920,6 +1923,181 @@ def _duplicates_listing(payload: Any, source_id: str) -> bool:
     )
 
 
+# ============================================================
+# FACT COMPACTION (keep what answers client questions, drop the rest)
+# ============================================================
+#
+# Raw fact payloads are ~45 KB per project, mostly image URLs, ids, timestamps
+# and a unit-by-unit list. Sending that to the model on every question made
+# answers take close to a minute. Each known fact is reduced to the fields a
+# client question can use; unknown facts get a generic noise strip.
+
+# Internal to agents, never for clients.
+INTERNAL_DETAIL_KEYS = {"commissionDesc"}
+INTERNAL_PDF_GROUPS = {"forms", "saleskit / training"}
+
+# Keys that never help answer a client (ids, images, map pins, sync flags).
+_NOISE_KEYS = {
+    "id", "ids", "img", "image", "url", "logourl", "mainimage", "icon", "thumb",
+    "sensitive", "mobilesync", "showprice", "showindex", "showinmobile",
+    "showinterest", "currencysymbol", "abbreviation", "reportabbreviation",
+    "latitude", "longitude", "gallerylatitude", "gallerylongitude",
+    "createtime", "updatetime", "content",
+}
+_EPOCH_DATE_KEYS = {"launchDate", "completionDate", "previewDate", "transactionDate"}
+
+
+def _is_noise_key(key: str) -> bool:
+    return (
+        key.lower() in _NOISE_KEYS
+        or key.endswith("Id")
+        or key.startswith("updatePriceTime")
+    )
+
+
+def _epoch_ms_to_date(value: Any) -> Any:
+    if isinstance(value, (int, float)) and value > 1e11:
+        try:
+            return datetime.fromtimestamp(value / 1000, _SGT).date().isoformat()
+        except (OverflowError, OSError, ValueError):
+            return value
+    return value
+
+
+def _strip_noise(value: Any) -> Any:
+    if isinstance(value, dict):
+        out = {}
+        for k, v in value.items():
+            if not isinstance(k, str):
+                continue
+            if k in INTERNAL_DETAIL_KEYS or _is_noise_key(k):
+                continue
+            out[k] = _epoch_ms_to_date(v) if k in _EPOCH_DATE_KEYS else _strip_noise(v)
+        return out
+    if isinstance(value, list):
+        return [_strip_noise(v) for v in value]
+    return value
+
+
+def _price_labels(fact_rows: list[dict[str, Any]]) -> dict[str, str]:
+    """price1..price10 -> label from project/queryProjectSet (e.g. price1 -> "Nett Price")."""
+    for row in fact_rows:
+        if row.get("SourceKey") == "project/queryProjectSet":
+            data = _loads(row.get("PayloadJson"))
+            if isinstance(data, dict):
+                return {
+                    k[: -len("Label")]: str(v)
+                    for k, v in data.items()
+                    if isinstance(k, str) and k.startswith("price") and k.endswith("Label") and v
+                }
+    return {}
+
+
+def _positive(value: Any) -> Any:
+    num = _to_float(value)
+    return value if num is not None and num > 0 else None
+
+
+def _fmt_number(value: Any) -> str:
+    num = _to_float(value)
+    if num is None:
+        return str(value)
+    return f"{num:,.0f}"
+
+
+def _compact_units(units: list[Any], labels: dict[str, str]) -> dict[str, Any]:
+    """Status counts plus one short line per available unit, grouped by unit type."""
+    counts: dict[str, int] = {}
+    available: dict[str, list[str]] = {}
+    for u in units:
+        if not isinstance(u, dict):
+            continue
+        status = str(u.get("purchaseStatus") or "UNKNOWN").upper()
+        counts[status] = counts.get(status, 0) + 1
+        if status != "AVAILABLE":
+            continue
+        parts = [str(u.get("unitName") or "?")]
+        if u.get("area"):
+            parts.append(f"{_fmt_number(u.get('area'))} sqft")
+        if u.get("floorPlanName"):
+            parts.append(f"plan {u.get('floorPlanName')}")
+        for i in range(1, 11):
+            price = _positive(u.get(f"price{i}"))
+            if price is not None:
+                parts.append(f"{labels.get(f'price{i}', f'price{i}')} ${_fmt_number(price)}")
+        available.setdefault(str(u.get("type") or "Other"), []).append(", ".join(parts))
+    return {
+        "format": "unit number, size, floor plan, prices (labels as given by the developer)",
+        "status_counts": counts,
+        "available_units_by_type": available,
+    }
+
+
+def _titles(items: Any) -> list[str]:
+    if not isinstance(items, list):
+        return []
+    return [str(i["title"]) for i in items if isinstance(i, dict) and i.get("title")]
+
+
+def compact_fact(key: str, data: Any, labels: dict[str, str]) -> tuple[str, Any] | None:
+    """Return (output key, compact payload), or None to drop the fact."""
+    k = (key or "").lower()
+    if k == "project/queryprojectset":
+        return None  # only used for price labels
+    if k == "project/queryprojectdetail":
+        return "project_detail", _strip_noise(data)
+    if k == "unit/queryunittypes" and isinstance(data, list):
+        rows = []
+        for t in data:
+            if not isinstance(t, dict):
+                continue
+            row = {
+                "type": t.get("type"),
+                "total_units": t.get("unitNum"),
+                "available_units": t.get("availableNum"),
+                "min_area_sqft": t.get("minArea"),
+                "max_area_sqft": t.get("maxArea"),
+                "min_price": _positive(t.get("minPrice")),
+                "max_price": _positive(t.get("maxPrice")),
+            }
+            rows.append({x: y for x, y in row.items() if y is not None})
+        return "unit_types", rows
+    if k == "unit/queryunitsbypage" and isinstance(data, list):
+        return "units", _compact_units(data, labels)
+    if k == "project/queryfloorplan" and isinstance(data, list):
+        return "floor_plans", [
+            {"name": f.get("floorPlanName"), "type": f.get("floorPlanType")}
+            for f in data if isinstance(f, dict)
+        ]
+    if k == "project/querysiteplans" and isinstance(data, list):
+        return "site_plans", [
+            s.get("sitePlanName") for s in data if isinstance(s, dict) and s.get("sitePlanName")
+        ]
+    if k == "project/querybuilding" and isinstance(data, list):
+        return "buildings", [
+            {"name": b.get("buildName"), "postal_code": b.get("postalCode")}
+            for b in data if isinstance(b, dict)
+        ]
+    if k.startswith("project/queryprojectmedia"):
+        kind = key.split("type=", 1)[-1].lower() if "type=" in key else "media"
+        items = data if isinstance(data, list) else []
+        if kind == "pdf":
+            items = [
+                i for i in items
+                if not (isinstance(i, dict)
+                        and str(i.get("groupName") or "").strip().lower() in INTERNAL_PDF_GROUPS)
+            ]
+            return "documents", _titles(items)
+        if kind == "ivt":
+            return "virtual_tours", _titles(items)
+        if kind == "image":
+            return "image_count", len(items)
+        if kind == "video":
+            return "video_count", len(items)
+        return f"media_{kind}", _titles(items)
+    return key, _strip_noise(data)
+
+
 def build_success_result(
     project_row: dict[str, Any], fact_rows: list[dict[str, Any]]
 ) -> dict[str, Any]:
@@ -1937,7 +2115,8 @@ def build_success_result(
         listing.pop(key, None)
 
     source_id = str(project.get("SingMapProjectId") or "")
-    facts: list[dict[str, Any]] = []
+    labels = _price_labels(fact_rows)
+    facts: dict[str, Any] = {}
     failed: list[str] = []
     empty: list[str] = []
     same_as_listing: list[str] = []
@@ -1957,7 +2136,10 @@ def build_success_result(
         if _duplicates_listing(data, source_id):
             same_as_listing.append(key)
             continue
-        facts.append({"SourceKey": key, "PayloadJson": data})
+        compact = compact_fact(str(key or ""), data, labels)
+        if compact is not None:
+            out_key, value = compact
+            facts[out_key] = value
 
     result: dict[str, Any] = {
         "status": "success",
@@ -2157,15 +2339,30 @@ async def query_database(
             _query_database(question, project_name, validated),
             timeout=OVERALL_TIMEOUT_SECONDS,
         )
+        ms = int((monotonic() - started) * 1000)
         logger.info(
             "query_database status=%s mode=%s ms=%d",
-            result.get("status"), result.get("mode"), (monotonic() - started) * 1000,
+            result.get("status"), result.get("mode"), ms,
+        )
+        debug_trace.record(
+            "db", "project lookup",
+            f"name={project_name!r}, question={question[:80]!r} -> status={result.get('status')}, "
+            f"mode={result.get('mode')}, size={_size(result)} chars"
+            + (f", message={result.get('message')!r}" if result.get("message") else ""),
+            ok=result.get("status") != "error", ms=ms,
         )
         return result
     except asyncio.TimeoutError:
         logger.error("query_database timed out")
-    except Exception:
+        debug_trace.record(
+            "db", "project lookup",
+            f"name={project_name!r} -> timed out after {OVERALL_TIMEOUT_SECONDS}s "
+            "(catalogue still loading or database slow)",
+            ok=False, ms=int((monotonic() - started) * 1000),
+        )
+    except Exception as exc:
         logger.exception("query_database failed")
+        debug_trace.record_exception("project lookup", exc)
     return dict(ERROR_RESULT)
 
 
