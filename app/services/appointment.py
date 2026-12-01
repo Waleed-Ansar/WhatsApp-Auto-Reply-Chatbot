@@ -127,6 +127,8 @@ class AppointmentServices:
                 debug_trace.record(
                     "api", name, f"sent={sent} -> {type(exc).__name__}: {exc} (attempt {attempt + 1})",
                     ok=False, ms=int((time.time() - started) * 1000),
+                    summary=f"no response, {type(exc).__name__} (attempt {attempt + 1} of 2)",
+                    reason=str(exc),
                 )
                 if attempt == 0:
                     continue
@@ -139,7 +141,10 @@ class AppointmentServices:
             ms = int((time.time() - started) * 1000)
             if response.status_code == 401 and attempt == 0:
                 # Token rejected: force a new one and retry once.
-                debug_trace.record("api", name, "HTTP 401, service token refreshed and retried", ok=False, ms=ms)
+                debug_trace.record(
+                    "api", name, "HTTP 401, service token refreshed and retried", ok=False, ms=ms,
+                    summary="HTTP 401, login token expired, refreshed and retried",
+                )
                 self._token = None
                 continue
             result = self._normalize_response(response)
@@ -150,6 +155,11 @@ class AppointmentServices:
                 + (f", data={result.get('data')}" if result.get("data") is not None else ""),
                 ok=bool(result.get("success")),
                 ms=ms,
+                summary=f"HTTP {response.status_code}"
+                + ("" if result.get("success") else ", technical problem" if result.get("technical_error") else ", refused"),
+                # A refusal's reason is already shown on the tool line; only
+                # technical problems need it repeated here.
+                reason=(result.get("reason") or result.get("message") or "") if result.get("technical_error") else "",
             )
             return result
 

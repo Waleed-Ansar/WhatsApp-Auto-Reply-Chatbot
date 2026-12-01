@@ -6,6 +6,7 @@ import time
 from typing import Callable, Dict, List, Optional
 
 from langchain_classic.memory import ConversationBufferWindowMemory
+from langchain_core.messages import SystemMessage
 from langchain_openai import OpenAIEmbeddings
 
 from app.agent.long_term_memory import LongTermMemoryStore
@@ -13,6 +14,10 @@ from app.core.config import config
 
 
 logger = logging.getLogger(__name__)
+
+# Start of the note stored next to a reply when the booking system confirmed
+# a booking, cancellation or move (written in app/api/routes.py).
+BOOKING_RECORD_MARKER = "[Booking record"
 
 
 def _build_default_embed_fn() -> Optional[Callable[[str], List[float]]]:
@@ -209,6 +214,18 @@ class MemoryService:
                 memory.chat_memory.add_ai_message(content)
             else:
                 memory.chat_memory.add_user_message(content)
+
+        # Relevance search can bring back an older booking record and miss the
+        # newest one, so always end with the latest booking state.
+        try:
+            latest = self.long_term.latest_marked_note(chat_id, BOOKING_RECORD_MARKER)
+        except Exception as exc:
+            logger.warning("Booking record lookup failed for %s: %s", chat_id, exc)
+            latest = None
+        if latest:
+            memory.chat_memory.add_message(
+                SystemMessage(content=f"Most recent booking record (current state): {latest}")
+            )
 
     async def record_exchange(
         self,

@@ -2350,6 +2350,8 @@ async def query_database(
             f"mode={result.get('mode')}, size={_size(result)} chars"
             + (f", message={result.get('message')!r}" if result.get("message") else ""),
             ok=result.get("status") != "error", ms=ms,
+            summary=f"{result.get('status')}, {result.get('mode') or 'no mode'}, {_size(result):,} chars",
+            reason=result.get("message") or "",
         )
         return result
     except asyncio.TimeoutError:
@@ -2359,6 +2361,8 @@ async def query_database(
             f"name={project_name!r} -> timed out after {OVERALL_TIMEOUT_SECONDS}s "
             "(catalogue still loading or database slow)",
             ok=False, ms=int((monotonic() - started) * 1000),
+            summary=f"timed out after {OVERALL_TIMEOUT_SECONDS}s",
+            reason="Project catalogue still loading or database slow",
         )
     except Exception as exc:
         logger.exception("query_database failed")

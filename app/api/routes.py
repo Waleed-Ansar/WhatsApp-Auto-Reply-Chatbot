@@ -6,14 +6,16 @@ from contextlib import asynccontextmanager
 from typing import Optional
 from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.responses import JSONResponse
+from langchain_core.messages import SystemMessage
 from datetime import datetime, timezone
 from app.schemas.models import AnswerResponse, AskRequest
 from app.agent.agents import agent
-from app.agent.memory import memory_service
+from app.agent.memory import BOOKING_RECORD_MARKER, memory_service
 from app.core.config import config
 from app.core.session import get_jwt_token
 from app.core.request_context import reset_current_contact_id, set_current_contact_id
 from app.core import debug_trace
+from app.core.version import version_info
 from app.services.database import warm_up
 
 
@@ -120,26 +122,48 @@ async def ask_question(request: AskRequest):
         reset_current_contact_id(context_token)
 
 
+def _normalize_command(query: str) -> str:
+    """Collapse "/ debug" (WhatsApp users often add a space) to "/debug"."""
+    text = (query or "").strip()
+    if text.startswith("/"):
+        text = "/" + text[1:].lstrip()
+    return text
+
+
 def _is_debug_command(query: str) -> bool:
-    text = (query or "").strip().lower()
+    text = _normalize_command(query).lower()
     return text == "/debug" or text.startswith("/debug ")
 
 
 def _debug_report(admin_chat_id: str, query: str) -> str:
-    arg = query.strip()[len("/debug"):].strip()
+    arg = _normalize_command(query)[len("/debug"):].strip()
     logger.info("Debug report requested by %s: %r", admin_chat_id, arg)
     if arg.lower() in ("help", "?"):
         return debug_trace.DEBUG_HELP
     if arg.lower() in ("errors", "error", "failures"):
         return debug_trace.format_failures(debug_trace.recent_failures())
+    raw = arg.lower() == "raw" or arg.lower().startswith("raw ")
+    if raw:
+        arg = arg[3:].strip()
     target = arg or admin_chat_id
     trace = debug_trace.last_trace(target)
     if trace is None:
         return (
-            f"DEBUG: no messages recorded for {target} since the last restart.\n\n"
+            f"🔍 No messages recorded for {target} since the last restart.\n\n"
             + debug_trace.DEBUG_HELP
         )
-    return debug_trace.format_trace(trace)
+    return debug_trace.format_trace_raw(trace) if raw else debug_trace.format_trace(trace)
+
+
+def _booking_record(trace) -> str:
+    """A note for the model's memory listing appointment changes that succeeded."""
+    if not trace.confirmed_actions:
+        return ""
+    return (
+        f"{BOOKING_RECORD_MARKER}, Singapore time: "
+        + "; ".join(trace.confirmed_actions)
+        + ". Confirmed by the booking system.]"
+    )
 
 
 async def _answer(contact_id: str, query: str, is_premium: bool, trace) -> AnswerResponse:
@@ -164,9 +188,17 @@ async def _answer(contact_id: str, query: str, is_premium: bool, trace) -> Answe
                 trace.answer = FALLBACK_ANSWER
                 await memory_service.record_exchange(contact_id, query, "")
                 return AnswerResponse(status=False, query=query, answer=FALLBACK_ANSWER)
-            # Persist the client's actual message and the final reply.
+            # Persist the client's actual message and the final reply. Memory
+            # keeps only text, not tool results, so a confirmed booking is
+            # noted next to the reply; otherwise the model cannot tell on a
+            # later turn whether "booked" was real.
             trace.answer = answer
-            await memory_service.record_exchange(contact_id, query, answer)
+            note = _booking_record(trace)
+            if note:
+                agent_executor.memory.chat_memory.add_message(SystemMessage(content=note))
+            await memory_service.record_exchange(
+                contact_id, query, f"{answer}\n\n{note}" if note else answer
+            )
             return AnswerResponse(
                 status=True,
                 query=query,
@@ -257,4 +289,4 @@ def get_all_users():
 
 @app.get("/health")
 def health_check():
-    return {"status": "ok"}
+    return {"status": "ok", **version_info()}

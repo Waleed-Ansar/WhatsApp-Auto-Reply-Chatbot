@@ -14,7 +14,10 @@ deployment_commands.txt
 *.db-wal
 *.db-shm
 .pytest_cache/
-.ch/
+# CodeHub data stays out, except the commit pointer used by /health.
+.ch/*
+!.ch/HEAD
+!.ch/refs
 .chignore
 .DS_Store
 test.py

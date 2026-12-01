@@ -1,6 +1,6 @@
 {
   "formatVersion": 1,
-  "writtenAtUtcTicks": 639316361206219250,
+  "writtenAtUtcTicks": 639317134314372116,
   "entries": [
     {
       "path": ".chignore",
@@ -10,9 +10,9 @@
     },
     {
       "path": ".dockerignore",
-      "size": 271,
-      "modifiedUtcTicks": 639316313742199187,
-      "id": "e1f111f329a80c5b454911c5c7ebccdb98ba03909c2f591780664ce9f8197da5"
+      "size": 351,
+      "modifiedUtcTicks": 639317118993676736,
+      "id": "b4cd3711de2c7f8df9d798d573b91f1004f0d360c390e3e4ce8cb8432910b690"
     },
     {
       "path": ".env.example",
@@ -52,9 +52,9 @@
     },
     {
       "path": "app/agent/agents.py",
-      "size": 27603,
-      "modifiedUtcTicks": 639316314571255107,
-      "id": "c5b82eca93e8b4bf0ba436e65cdc235e19c726a27c42db296a70a0306262ba4c"
+      "size": 28876,
+      "modifiedUtcTicks": 639317106566001469,
+      "id": "b6bf91f375461a29cd8bc26060b019fc6e91c9c2e4f8d16b3336a8bd875dcdde"
     },
     {
       "path": "app/agent/llm_setup.py",
@@ -64,15 +64,15 @@
     },
     {
       "path": "app/agent/long_term_memory.py",
-      "size": 14671,
-      "modifiedUtcTicks": 639286952613204354,
-      "id": "65ce398b50e62899f1dde08f906e06cb1edddfe748dff44e1655adce80077152"
+      "size": 15905,
+      "modifiedUtcTicks": 639317107849987355,
+      "id": "186287682b08232922d57cd9d4355d7fc33f05f9e329bce53fad3b519409f4a1"
     },
     {
       "path": "app/agent/memory.py",
-      "size": 11561,
-      "modifiedUtcTicks": 639286951514909271,
-      "id": "84b13e6dfe6cfc73e03360f30dc8633cc78317e19fb961e8467c5e873977555b"
+      "size": 12376,
+      "modifiedUtcTicks": 639317107946656861,
+      "id": "e7668c5483f1bc8079fdb0a9ba2c9f34891ac663e25b8555d44cc062d8bd5e30"
     },
     {
       "path": "app/api/__init__.py",
@@ -82,9 +82,9 @@
     },
     {
       "path": "app/api/routes.py",
-      "size": 9829,
-      "modifiedUtcTicks": 639316348851274716,
-      "id": "a9cbf66c9f0045daca487e4f38aa9e1ea139b695964ebeeac1cb5b33577f7b08"
+      "size": 11171,
+      "modifiedUtcTicks": 639317122738812457,
+      "id": "6125a8f3ce5dc5f9ac0be3aefba15e578a8c63498b8331db8991d1e7b29c050a"
     },
     {
       "path": "app/core/__init__.py",
@@ -106,9 +106,9 @@
     },
     {
       "path": "app/core/debug_trace.py",
-      "size": 8161,
-      "modifiedUtcTicks": 639316350203294645,
-      "id": "71c936acb4efed9be6eff70afb416c973b0d559c2fb56d1acf9c5472c96a5e7b"
+      "size": 18280,
+      "modifiedUtcTicks": 639317123367605134,
+      "id": "f3d473885555d9b24f9097caa6a66f8968f5f0790a3cf38ba3bcf9e80ba12be6"
     },
     {
       "path": "app/core/request_context.py",
@@ -121,6 +121,12 @@
       "size": 641,
       "modifiedUtcTicks": 639286773252087489,
       "id": "2947e30ead5c11a915e6d8c10b1b909e5af7bd23d0aa81827afc9ad542131ad4"
+    },
+    {
+      "path": "app/core/version.py",
+      "size": 2734,
+      "modifiedUtcTicks": 639317118984677312,
+      "id": "70248c101f698c49e4dd0d0cf79fdb394a9eaeef40c6550e9c423c81e398f0b2"
     },
     {
       "path": "app/schemas/__init__.py",
@@ -142,15 +148,15 @@
     },
     {
       "path": "app/services/appointment.py",
-      "size": 14689,
-      "modifiedUtcTicks": 639316350206729457,
-      "id": "88746807e6ffaa85a872921fa40d98ee2670ac34bedc51ef8529ce454623cb5e"
+      "size": 15391,
+      "modifiedUtcTicks": 639317122643243130,
+      "id": "1ea2cc823a0ddb3e78f5acd977728d496ccd8a4dfc6632ddf984df0e387d06c3"
     },
     {
       "path": "app/services/database.py",
-      "size": 91227,
-      "modifiedUtcTicks": 639316348583367942,
-      "id": "579c7bc5190a2d280cbf8f5a9704b111afc1ef8ae1f524e01bc32d1ab5d83810"
+      "size": 91524,
+      "modifiedUtcTicks": 639317122736130304,
+      "id": "15bd1f7eae8d1ef4885a34acb5647fa567a9ae58dcb2c186ea18efc44140f0ba"
     },
     {
       "path": "app/services/otp.py",
@@ -173,8 +179,8 @@
     {
       "path": "chat_memory.db",
       "size": 802816,
-      "modifiedUtcTicks": 639316351651667117,
-      "id": "8cb5ddf3802a415af13659d8ad8ad754438ae0be2998dd513b04896956589350"
+      "modifiedUtcTicks": 639316380830974217,
+      "id": "2c999857e5613291f66a33944d6c4a965e3124c99891f34655d41aee6fce29dc"
     },
     {
       "path": "db_schema.txt",
@@ -202,9 +208,9 @@
     },
     {
       "path": "requirements.txt",
-      "size": 286,
-      "modifiedUtcTicks": 639286173533903358,
-      "id": "183af5a6b925ba2ed9f31f73ac9e241509014ed9aa2cd67334df0bacea7228de"
+      "size": 664,
+      "modifiedUtcTicks": 639317082907337968,
+      "id": "1e7b3e242b7a93d7f5dd3daeef0711f8f2abdf1e1cc52826b3a91385ca86585c"
     },
     {
       "path": "test.py",

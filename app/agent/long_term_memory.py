@@ -365,6 +365,41 @@ class LongTermMemoryStore:
         finally:
             conn.close()
 
+    def latest_marked_note(
+        self,
+        user_id: str,
+        marker: str,
+        now: Optional[float] = None,
+    ) -> Optional[str]:
+        """Return the newest note starting with ``marker`` in this user's replies."""
+        now = time.time() if now is None else now
+        cutoff = now - self.long_term_ttl_seconds
+        try:
+            conn = self._open()
+        except (sqlite3.Error, OSError) as exc:
+            logger.warning("Long-term memory unavailable for note lookup: %s", exc)
+            return None
+        try:
+            row = conn.execute(
+                """
+                SELECT content FROM conversations
+                WHERE user_id = ? AND role = 'assistant' AND created_at > ?
+                  AND instr(content, ?) > 0
+                ORDER BY created_at DESC, id DESC
+                LIMIT 1
+                """,
+                (user_id, cutoff, marker),
+            ).fetchone()
+        except sqlite3.Error as exc:
+            logger.warning("Long-term memory note lookup failed: %s", exc)
+            return None
+        finally:
+            conn.close()
+        if not row:
+            return None
+        content = row[0]
+        return content[content.rfind(marker):].strip()
+
     def retrieve_history(
         self,
         user_id: str,
