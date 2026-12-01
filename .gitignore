@@ -80,4 +80,6 @@ coverage.xml
 .hypothesis/
 .pytest_cache/
 
-.ch*
+# CodeHub (version control data, never committed to git)
+.ch/
+.chignore
